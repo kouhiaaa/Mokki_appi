@@ -1,16 +1,20 @@
 {% extends "base.html" %}
+{% import "_illustrations.html" as art %}
 {% block title %}Kirjaudu sisään – Mökki{% endblock %}
 {% block content %}
-  <h1>Mökki</h1>
-  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
-  <form class="form-box" method="post" action="/login">
-    <label>Käyttäjätunnus
-      <input type="text" name="username" required>
-    </label>
-    <label>Salasana
-      <input type="password" name="password" required>
-    </label>
-    <button type="submit" style="margin-top: 1rem;">Kirjaudu sisään</button>
-  </form>
-  <p class="hint">Eikö mökkiryhmää ole vielä olemassa? <a href="/groups">Perusta uusi mökkiryhmä</a>.</p>
+  <div class="auth-wrap">
+    <div class="auth-hero">{{ art.cabin_hero(200) }}</div>
+    <h1>Mökki</h1>
+    {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
+    <form class="form-box" method="post" action="/login">
+      <label>Käyttäjätunnus
+        <input type="text" name="username" required>
+      </label>
+      <label>Salasana
+        <input type="password" name="password" required>
+      </label>
+      <button type="submit" style="margin-top: 1rem;">Kirjaudu sisään</button>
+    </form>
+    <p class="hint">Eikö mökkiryhmää ole vielä olemassa? <a href="/groups">Perusta uusi mökkiryhmä</a>.</p>
+  </div>
 {% endblock %}

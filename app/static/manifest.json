@@ -4,8 +4,8 @@
   "description": "Jaetun mökin varaukset, askareet, huolto ja kulut yhdessä paikassa.",
   "display": "standalone",
   "start_url": "/",
-  "background_color": "#ffffff",
-  "theme_color": "#1e5a82",
+  "background_color": "#faf6ef",
+  "theme_color": "#203a2e",
   "icons": [
     {
       "src": "/static/icon-192.png",
