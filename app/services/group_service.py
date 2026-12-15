@@ -7,6 +7,8 @@ from app.security import generate_token, hash_password, hash_token
 INVITE_TOKEN_TTL = timedelta(days=7)
 RESET_TOKEN_TTL = timedelta(hours=24)
 
+DEFAULT_CHORE_NAMES = ["Haravointi", "Vesien tyhjennys talveksi", "Rännien puhdistus"]
+
 
 class InvalidTokenError(Exception):
     """Raised when an auth token is missing, expired, or already used."""
@@ -31,6 +33,10 @@ def create_group(
             (group_id, admin_username, hash_password(admin_password), now),
         )
         admin_user_id = cur.lastrowid
+        conn.executemany(
+            "INSERT INTO chores (group_id, name) VALUES (?, ?)",
+            [(group_id, name) for name in DEFAULT_CHORE_NAMES],
+        )
         conn.commit()
         return group_id, admin_user_id
     except Exception:
