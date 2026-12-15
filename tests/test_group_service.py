@@ -1,5 +1,8 @@
+import threading
+
 import pytest
 
+from app.db import get_connection
 from app.security import hash_token
 from app.services.group_service import (
     InvalidTokenError,
@@ -45,3 +48,45 @@ def test_expired_invite_token_is_rejected(db):
 def test_unknown_token_is_rejected(db):
     with pytest.raises(InvalidTokenError):
         redeem_invite_token(db, "not-a-real-token", "pekka", "pw67890")
+
+
+def test_concurrent_redemption_only_succeeds_once(db, tmp_path):
+    """Two callers racing to redeem the same still-valid token must not both
+    succeed. This exercises the guarded UPDATE in redeem_invite_token (not
+    just the earlier read-your-own-snapshot check): each racer uses its own
+    sqlite connection to the same on-disk database, so SQLite's own writer
+    serialization decides which UPDATE lands first, and the other must see
+    rowcount == 0 and raise, never inserting a second user."""
+    group_id, admin_id = create_group(db, "Mäkelän mökki", "liisa", "pw12345")
+    token = create_invite_token(db, group_id, admin_id)
+    db_path = str(tmp_path / "test.db")
+
+    results = {}
+    barrier = threading.Barrier(2)
+
+    def attempt(name, username, password):
+        conn = get_connection(db_path)
+        try:
+            barrier.wait(timeout=10)
+            try:
+                user_id = redeem_invite_token(conn, token, username, password)
+                results[name] = ("ok", user_id)
+            except InvalidTokenError as exc:
+                results[name] = ("error", str(exc))
+        finally:
+            conn.close()
+
+    t1 = threading.Thread(target=attempt, args=("t1", "pekka", "pw67890"))
+    t2 = threading.Thread(target=attempt, args=("t2", "maija", "pw11111"))
+    t1.start()
+    t2.start()
+    t1.join(timeout=10)
+    t2.join(timeout=10)
+
+    outcomes = sorted(results[name][0] for name in ("t1", "t2"))
+    assert outcomes == ["error", "ok"]
+
+    user_count = db.execute(
+        "SELECT COUNT(*) AS c FROM users WHERE username IN ('pekka', 'maija')"
+    ).fetchone()["c"]
+    assert user_count == 1
