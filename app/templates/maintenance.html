@@ -24,4 +24,15 @@
       {% endfor %}
     </tbody>
   </table>
+
+  <form class="form-box" method="post" action="/maintenance">
+    <h2>Lisää huoltokohde</h2>
+    <label>Kohde
+      <input type="text" name="name" required>
+    </label>
+    <label>Väli (pv)
+      <input type="number" name="interval_days" min="1" required>
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Lisää kohde</button>
+  </form>
 {% endblock %}

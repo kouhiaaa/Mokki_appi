@@ -1,11 +1,15 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app.deps import get_current_user, get_db, templates
 from app.models import User
-from app.services.maintenance_service import list_maintenance_with_next_due, mark_done
+from app.services.maintenance_service import (
+    add_maintenance_item,
+    list_maintenance_with_next_due,
+    mark_done,
+)
 
 router = APIRouter()
 
@@ -22,6 +26,20 @@ def view_maintenance(
         "maintenance.html",
         {"items": items, "current_user": current_user},
     )
+
+
+@router.post("/maintenance")
+def create_maintenance_item(
+    name: str = Form(...),
+    interval_days: int = Form(...),
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    # Open to any logged-in group member, not admin-gated — consistent
+    # with chores and bookings (admin-gating in this app is reserved for
+    # invite/reset-link generation, nothing else).
+    add_maintenance_item(db, current_user.group_id, name, interval_days)
+    return RedirectResponse(url="/maintenance", status_code=303)
 
 
 @router.post("/maintenance/{item_id}/done")
