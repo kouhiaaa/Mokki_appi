@@ -7,6 +7,7 @@ from app.rate_limit import limiter
 from app.routers.auth import login_redirect_response
 from app.services.group_service import (
     InvalidTokenError,
+    UsernameTakenError,
     create_group,
     create_invite_token,
     create_reset_token,
@@ -24,7 +25,10 @@ def create_new_group(
     admin_password: str = Form(...),
     db=Depends(get_db),
 ):
-    _group_id, admin_user_id = create_group(db, name, admin_username, admin_password)
+    try:
+        _group_id, admin_user_id = create_group(db, name, admin_username, admin_password)
+    except UsernameTakenError as exc:
+        return HTMLResponse(str(exc), status_code=400)
     return login_redirect_response(admin_user_id)
 
 
@@ -48,7 +52,7 @@ def join(
 ):
     try:
         new_user_id = redeem_invite_token(db, token, username, password)
-    except InvalidTokenError as exc:
+    except (InvalidTokenError, UsernameTakenError) as exc:
         return HTMLResponse(str(exc), status_code=400)
     return login_redirect_response(new_user_id)
 

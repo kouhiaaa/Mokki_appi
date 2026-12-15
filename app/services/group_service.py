@@ -14,6 +14,12 @@ class InvalidTokenError(Exception):
     """Raised when an auth token is missing, expired, or already used."""
 
 
+class UsernameTakenError(Exception):
+    """Raised when a username is already in use (usernames are globally
+    unique, not just unique per group — see the `users.username` schema
+    constraint)."""
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -39,6 +45,13 @@ def create_group(
         )
         conn.commit()
         return group_id, admin_user_id
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        # The only realistic IntegrityError here is the users.username
+        # UNIQUE constraint (usernames are unique across all groups, not
+        # just within one) — surface it as a clean, catchable error
+        # instead of letting it propagate as an uncaught 500.
+        raise UsernameTakenError(f"Username '{admin_username}' is already taken") from exc
     except Exception:
         conn.rollback()
         raise
@@ -86,13 +99,16 @@ def redeem_invite_token(
         # concurrent writers on the same file. So if two callers race to
         # redeem the same token, only one UPDATE can affect a row; the loser
         # gets rowcount == 0 here and is rejected before it ever inserts a
-        # user.
+        # user. The extra "AND expires_at > ?" closes a narrow window the
+        # earlier SELECT snapshot alone wouldn't: without it, a token that
+        # expired in between the SELECT above and this UPDATE could still
+        # be claimed.
         cur = conn.execute(
-            "UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL",
-            (now, row["id"]),
+            "UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?",
+            (now, row["id"], now),
         )
         if cur.rowcount == 0:
-            raise InvalidTokenError("Invite token has already been used")
+            raise InvalidTokenError("Invite token has already been used or has expired")
 
         cur = conn.execute(
             "INSERT INTO users (group_id, username, password_hash, is_admin, created_at) "
@@ -102,6 +118,9 @@ def redeem_invite_token(
         new_user_id = cur.lastrowid
         conn.commit()
         return new_user_id
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise UsernameTakenError(f"Username '{username}' is already taken") from exc
     except Exception:
         conn.rollback()
         raise
@@ -114,6 +133,11 @@ def create_reset_token(
         "SELECT group_id FROM users WHERE id = ?", (target_user_id,)
     ).fetchone()
     target_group_id = target_row["group_id"] if target_row is not None else None
+    # Deliberately folds "target user doesn't exist" (target_row is None,
+    # so target_group_id is None and can never equal a real group_id) into
+    # the same PermissionError as "wrong group". This is intentional, not
+    # an oversight: a distinct error for "no such user" would let an admin
+    # enumerate which user ids exist by probing this endpoint.
     if not requesting_admin.is_admin or requesting_admin.group_id != target_group_id:
         raise PermissionError("Only an admin of the target user's group may reset their password")
 
@@ -157,13 +181,15 @@ def redeem_reset_token(conn: sqlite3.Connection, token: str, new_password: str) 
         # Same guarded-UPDATE-before-side-effect pattern as
         # redeem_invite_token: the conditional UPDATE claims the token
         # atomically, so a losing racer sees rowcount == 0 and is rejected
-        # before it ever touches the target user's password_hash.
+        # before it ever touches the target user's password_hash. The
+        # extra "AND expires_at > ?" closes the same narrow
+        # expired-between-SELECT-and-UPDATE window noted there.
         cur = conn.execute(
-            "UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL",
-            (now, row["id"]),
+            "UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?",
+            (now, row["id"], now),
         )
         if cur.rowcount == 0:
-            raise InvalidTokenError("Reset token has already been used")
+            raise InvalidTokenError("Reset token has already been used or has expired")
 
         conn.execute(
             "UPDATE users SET password_hash = ? WHERE id = ?",
