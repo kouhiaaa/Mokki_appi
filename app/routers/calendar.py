@@ -1,9 +1,9 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Form, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, templates
 from app.models import User
 from app.services.calendar_service import (
     WeekAlreadyBookedError,
@@ -16,8 +16,17 @@ router = APIRouter()
 
 
 @router.get("/calendar")
-def view_calendar(current_user: User = Depends(get_current_user), db=Depends(get_db)):
-    return JSONResponse(list_bookings(db, current_user.group_id))
+def view_calendar(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    bookings = list_bookings(db, current_user.group_id)
+    return templates.TemplateResponse(
+        request,
+        "calendar.html",
+        {"bookings": bookings, "current_user": current_user},
+    )
 
 
 @router.post("/calendar")

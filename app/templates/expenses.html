@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Kulut – Mökki{% endblock %}
+{% block content %}
+  <h1>Kulut</h1>
+
+  <h2>Saldot</h2>
+  <table>
+    <thead>
+      <tr><th>Velallinen (id)</th><th>Saaja (id)</th><th>Summa (snt)</th></tr>
+    </thead>
+    <tbody>
+      {% for balance in balances %}
+      <tr>
+        <td>{{ balance.from_user_id }}</td>
+        <td>{{ balance.to_user_id }}</td>
+        <td>{{ balance.amount_cents }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">Ei avoimia saldoja.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Kulut</h2>
+  <table>
+    <thead>
+      <tr><th>Kuvaus</th><th>Maksaja (id)</th><th>Summa (snt)</th><th>Pvm</th></tr>
+    </thead>
+    <tbody>
+      {% for expense in expenses %}
+      <tr>
+        <td>{{ expense.description }}</td>
+        <td>{{ expense.payer_user_id }}</td>
+        <td>{{ expense.amount_cents }}</td>
+        <td>{{ expense.created_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">Ei kuluja.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form class="form-box" method="post" action="/expenses">
+    <h2>Lisää kulu</h2>
+    <label>Summa (snt)
+      <input type="number" name="amount_cents" min="1" required>
+    </label>
+    <label>Kuvaus
+      <input type="text" name="description" required>
+    </label>
+    <label>Jaetaan
+      {% for member in members %}
+      <label><input type="checkbox" name="participant_user_ids" value="{{ member.id }}"> {{ member.username }}</label>
+      {% endfor %}
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Lisää kulu</button>
+  </form>
+
+  <form class="form-box" method="post" action="/expenses/settle">
+    <h2>Maksa velka</h2>
+    <label>Saaja
+      <select name="to_user_id" required>
+        {% for member in members %}
+        <option value="{{ member.id }}">{{ member.username }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Summa (snt)
+      <input type="number" name="amount_cents" min="1" required>
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Maksa</button>
+  </form>
+{% endblock %}

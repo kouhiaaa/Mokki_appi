@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.deps import get_db
+from app.deps import get_db, templates
 from app.rate_limit import limiter
 from app.services.auth_service import authenticate, create_session_cookie
 
@@ -23,6 +23,11 @@ def login_redirect_response(user_id: int, location: str = "/calendar") -> Redire
         samesite="lax",
     )
     return response
+
+
+@router.get("/login")
+def login_form(request: Request):
+    return templates.TemplateResponse(request, "login.html", {})
 
 
 @router.post("/login")

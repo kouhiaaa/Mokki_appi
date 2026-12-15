@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, templates
 from app.models import User
 from app.services.chore_service import claim_chore, list_chores_with_history
 
@@ -9,8 +9,17 @@ router = APIRouter()
 
 
 @router.get("/chores")
-def view_chores(current_user: User = Depends(get_current_user), db=Depends(get_db)):
-    return JSONResponse(list_chores_with_history(db, current_user.group_id))
+def view_chores(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    chores = list_chores_with_history(db, current_user.group_id)
+    return templates.TemplateResponse(
+        request,
+        "chores.html",
+        {"chores": chores, "current_user": current_user},
+    )
 
 
 @router.post("/chores/{chore_id}/claim")

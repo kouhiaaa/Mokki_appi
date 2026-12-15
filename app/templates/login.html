@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Kirjaudu sisään – Mökki{% endblock %}
+{% block content %}
+  <h1>Mökki</h1>
+  <form class="form-box" method="post" action="/login">
+    <label>Käyttäjätunnus
+      <input type="text" name="username" required>
+    </label>
+    <label>Salasana
+      <input type="password" name="password" required>
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Kirjaudu sisään</button>
+  </form>
+{% endblock %}

@@ -1,27 +1,27 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, templates
 from app.models import User
 from app.services.maintenance_service import list_maintenance_with_next_due, mark_done
 
 router = APIRouter()
 
 
-def _serialize_item(item: dict) -> dict:
-    return {
-        **item,
-        "last_done_at": item["last_done_at"].isoformat() if item["last_done_at"] else None,
-        "next_due": item["next_due"].isoformat() if item["next_due"] else None,
-    }
-
-
 @router.get("/maintenance")
-def view_maintenance(current_user: User = Depends(get_current_user), db=Depends(get_db)):
+def view_maintenance(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
     items = list_maintenance_with_next_due(db, current_user.group_id, date.today())
-    return JSONResponse([_serialize_item(item) for item in items])
+    return templates.TemplateResponse(
+        request,
+        "maintenance.html",
+        {"items": items, "current_user": current_user},
+    )
 
 
 @router.post("/maintenance/{item_id}/done")
