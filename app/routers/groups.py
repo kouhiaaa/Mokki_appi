@@ -18,6 +18,11 @@ from app.services.group_service import (
 router = APIRouter()
 
 
+@router.get("/groups")
+def create_group_form(request: Request):
+    return templates.TemplateResponse(request, "create_group.html", {})
+
+
 @router.post("/groups")
 def create_new_group(
     name: str = Form(...),

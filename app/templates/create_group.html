@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Perusta mökkiryhmä – Mökki{% endblock %}
+{% block content %}
+  <h1>Perusta uusi mökkiryhmä</h1>
+  <form class="form-box" method="post" action="/groups">
+    <label>Mökin nimi
+      <input type="text" name="name" required>
+    </label>
+    <label>Oma käyttäjätunnus
+      <input type="text" name="admin_username" required>
+    </label>
+    <label>Oma salasana
+      <input type="password" name="admin_password" required>
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Perusta mökkiryhmä</button>
+  </form>
+{% endblock %}

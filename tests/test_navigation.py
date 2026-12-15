@@ -35,6 +35,19 @@ def test_unauthenticated_post_to_protected_route_still_returns_401(client):
     assert resp.status_code == 401
 
 
+def test_create_group_form_renders(client):
+    resp = client.get("/groups")
+    assert resp.status_code == 200
+    assert "/groups" in resp.text
+    assert 'name="admin_username"' in resp.text
+
+
+def test_login_page_links_to_create_group_form(client):
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert 'href="/groups"' in resp.text
+
+
 def test_create_group_rejects_duplicate_username(db, client):
     create_group(db, "Mökki A", "liisa", "pw12345")
     resp = client.post(
