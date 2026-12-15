@@ -19,6 +19,7 @@ def login_redirect_response(user_id: int, location: str = "/calendar") -> Redire
         SESSION_COOKIE_NAME,
         create_session_cookie(user_id),
         httponly=True,
+        secure=True,
         samesite="lax",
     )
     return response

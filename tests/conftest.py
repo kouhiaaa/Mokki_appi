@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.db import get_connection, init_db
 from app.deps import get_db
 from app.main import app
+from app.rate_limit import limiter
 from app.services.calendar_service import book_week
 from app.services.group_service import create_group, create_invite_token, redeem_invite_token
 
@@ -25,9 +26,15 @@ def client(db):
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
+    # The session cookie is secure=True, so it only round-trips through
+    # TestClient's cookie jar over an https:// base_url.
+    with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
     app.dependency_overrides.pop(get_db, None)
+    # slowapi's Limiter is a process-wide singleton (app/rate_limit.py), so
+    # its in-memory rate-limit counters would otherwise leak across tests
+    # that hit a rate-limited route (POST /login, /join/{token}, /reset/{token}).
+    limiter.reset()
 
 
 @dataclass
