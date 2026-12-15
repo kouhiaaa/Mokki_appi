@@ -2,28 +2,34 @@
 {% block title %}Varauskalenteri – Mökki{% endblock %}
 {% block content %}
   <h1>Varauskalenteri</h1>
-  <table>
-    <thead>
-      <tr><th>Viikko alkaa</th><th>Varaaja (käyttäjä-id)</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for booking in bookings %}
-      <tr>
-        <td>{{ booking.week_start_date }}</td>
-        <td>{{ booking.user_id }}</td>
-        <td>
-          {% if booking.user_id == current_user.id %}
-          <form class="inline" method="post" action="/calendar/{{ booking.id }}/cancel">
-            <button type="submit">Peruuta</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="3">Ei varauksia.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+  <div class="card">
+    <h2>Varaukset</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Viikko alkaa</th><th>Varaaja (käyttäjä-id)</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for booking in bookings %}
+          <tr>
+            <td>{{ booking.week_start_date }}</td>
+            <td>{{ booking.user_id }}</td>
+            <td>
+              {% if booking.user_id == current_user.id %}
+              <form class="inline" method="post" action="/calendar/{{ booking.id }}/cancel">
+                <button type="submit" class="btn-danger btn-sm">Peruuta</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="muted">Ei varauksia.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <form class="form-box" method="post" action="/calendar">
     <h2>Varaa viikko</h2>

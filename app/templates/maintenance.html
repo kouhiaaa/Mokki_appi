@@ -2,28 +2,33 @@
 {% block title %}Huolto – Mökki{% endblock %}
 {% block content %}
   <h1>Huoltokohteet</h1>
-  <table>
-    <thead>
-      <tr><th>Kohde</th><th>Väli (pv)</th><th>Viimeksi tehty</th><th>Seuraava huolto</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for item in items %}
-      <tr class="{{ 'overdue' if item.is_overdue else '' }}">
-        <td>{{ item.name }}</td>
-        <td>{{ item.interval_days }}</td>
-        <td>{{ item.last_done_at or "-" }}</td>
-        <td>{{ item.next_due or "-" }}{% if item.is_overdue %} (myöhässä){% endif %}</td>
-        <td>
-          <form class="inline" method="post" action="/maintenance/{{ item.id }}/done">
-            <button type="submit">Merkitse tehdyksi</button>
-          </form>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5">Ei huoltokohteita.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Kohde</th><th>Väli (pv)</th><th>Viimeksi tehty</th><th>Seuraava huolto</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr class="{{ 'overdue' if item.is_overdue else '' }}">
+            <td>{{ item.name }}</td>
+            <td>{{ item.interval_days }}</td>
+            <td>{{ item.last_done_at or "-" }}</td>
+            <td>{{ item.next_due or "-" }}{% if item.is_overdue %} (myöhässä){% endif %}</td>
+            <td>
+              <form class="inline" method="post" action="/maintenance/{{ item.id }}/done">
+                <button type="submit" class="btn-sm">Merkitse tehdyksi</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">Ei huoltokohteita.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <form class="form-box" method="post" action="/maintenance">
     <h2>Lisää huoltokohde</h2>

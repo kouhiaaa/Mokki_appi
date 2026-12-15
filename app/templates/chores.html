@@ -2,25 +2,30 @@
 {% block title %}Askareet – Mökki{% endblock %}
 {% block content %}
   <h1>Askareet</h1>
-  <table>
-    <thead>
-      <tr><th>Askare</th><th>Viimeksi tehty</th><th>Tekijä</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for chore in chores %}
-      <tr>
-        <td>{{ chore.name }}</td>
-        <td>{{ chore.last_completed_at or "-" }}</td>
-        <td>{{ chore.last_completed_by or "-" }}</td>
-        <td>
-          <form class="inline" method="post" action="/chores/{{ chore.id }}/claim">
-            <button type="submit">Merkitse tehdyksi</button>
-          </form>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="4">Ei askareita.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Askare</th><th>Viimeksi tehty</th><th>Tekijä</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for chore in chores %}
+          <tr>
+            <td>{{ chore.name }}</td>
+            <td>{{ chore.last_completed_at or "-" }}</td>
+            <td>{{ chore.last_completed_by or "-" }}</td>
+            <td>
+              <form class="inline" method="post" action="/chores/{{ chore.id }}/claim">
+                <button type="submit" class="btn-sm">Merkitse tehdyksi</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="muted">Ei askareita.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 {% endblock %}
