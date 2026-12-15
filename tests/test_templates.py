@@ -61,9 +61,13 @@ def test_expenses_page_renders_computed_balance(db, client):
     group_id, liisa = create_group(db, "Mökki", "liisa", "pw12345")
     token = create_invite_token(db, group_id, liisa)
     pekka = redeem_invite_token(db, token, "pekka", "pw54321")
-    add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, pekka])  # pekka owes liisa 2000
+    add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, pekka])  # pekka owes liisa 2000 snt
     _login(client, "liisa", "pw12345")
 
     resp = client.get("/expenses")
     _assert_rendered_html(resp)
-    assert "2000" in resp.text
+    # Balance is rendered as a euro amount (20.00 e), with usernames rather
+    # than raw user ids.
+    assert "20.00" in resp.text
+    assert "pekka" in resp.text
+    assert "liisa" in resp.text

@@ -6,14 +6,14 @@
   <h2>Saldot</h2>
   <table>
     <thead>
-      <tr><th>Velallinen (id)</th><th>Saaja (id)</th><th>Summa (snt)</th></tr>
+      <tr><th>Velallinen</th><th>Saaja</th><th>Summa</th></tr>
     </thead>
     <tbody>
       {% for balance in balances %}
       <tr>
-        <td>{{ balance.from_user_id }}</td>
-        <td>{{ balance.to_user_id }}</td>
-        <td>{{ balance.amount_cents }}</td>
+        <td>{{ usernames.get(balance.from_user_id, balance.from_user_id) }}</td>
+        <td>{{ usernames.get(balance.to_user_id, balance.to_user_id) }}</td>
+        <td>{{ "%.2f"|format(balance.amount_cents / 100) }} &euro;</td>
       </tr>
       {% else %}
       <tr><td colspan="3">Ei avoimia saldoja.</td></tr>
@@ -24,14 +24,14 @@
   <h2>Kulut</h2>
   <table>
     <thead>
-      <tr><th>Kuvaus</th><th>Maksaja (id)</th><th>Summa (snt)</th><th>Pvm</th></tr>
+      <tr><th>Kuvaus</th><th>Maksaja</th><th>Summa</th><th>Pvm</th></tr>
     </thead>
     <tbody>
       {% for expense in expenses %}
       <tr>
         <td>{{ expense.description }}</td>
-        <td>{{ expense.payer_user_id }}</td>
-        <td>{{ expense.amount_cents }}</td>
+        <td>{{ usernames.get(expense.payer_user_id, expense.payer_user_id) }}</td>
+        <td>{{ "%.2f"|format(expense.amount_cents / 100) }} &euro;</td>
         <td>{{ expense.created_at }}</td>
       </tr>
       {% else %}
@@ -57,7 +57,14 @@
   </form>
 
   <form class="form-box" method="post" action="/expenses/settle">
-    <h2>Maksa velka</h2>
+    <h2>Merkitse velka maksetuksi</h2>
+    <label>Velallinen
+      <select name="from_user_id" required>
+        {% for member in members %}
+        <option value="{{ member.id }}" {% if member.id == current_user.id %}selected{% endif %}>{{ member.username }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label>Saaja
       <select name="to_user_id" required>
         {% for member in members %}
@@ -68,6 +75,6 @@
     <label>Summa (snt)
       <input type="number" name="amount_cents" min="1" required>
     </label>
-    <button type="submit" style="margin-top: 1rem;">Maksa</button>
+    <button type="submit" style="margin-top: 1rem;">Merkitse maksetuksi</button>
   </form>
 {% endblock %}

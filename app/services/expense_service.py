@@ -6,6 +6,25 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _assert_all_members_of_group(
+    conn: sqlite3.Connection, group_id: int, user_ids: list[int]
+) -> None:
+    """Raise ValueError unless every id in user_ids is a member of
+    group_id. Prevents a client from passing in a user id from another
+    group (which would silently distort that group's ledger) or a
+    nonexistent id (which would otherwise trip a foreign-key constraint
+    uncaught, producing an uncontrolled 500 and an ID-enumeration oracle
+    via the success/500 distinction)."""
+    unique_ids = set(user_ids)
+    placeholders = ",".join("?" for _ in unique_ids)
+    row = conn.execute(
+        f"SELECT COUNT(*) AS c FROM users WHERE group_id = ? AND id IN ({placeholders})",
+        (group_id, *unique_ids),
+    ).fetchone()
+    if row["c"] != len(unique_ids):
+        raise ValueError("All user ids must belong to the caller's group")
+
+
 def add_expense(
     conn: sqlite3.Connection,
     group_id: int,
@@ -18,6 +37,9 @@ def add_expense(
         raise ValueError("amount_cents must be positive")
     if not participant_user_ids:
         raise ValueError("participant_user_ids must not be empty")
+    if len(set(participant_user_ids)) != len(participant_user_ids):
+        raise ValueError("participant_user_ids must not contain duplicates")
+    _assert_all_members_of_group(conn, group_id, participant_user_ids)
 
     share_cents = amount_cents // len(participant_user_ids)
     remainder = amount_cents - share_cents * len(participant_user_ids)
@@ -77,7 +99,27 @@ def compute_balances(
         key = (row["from_user_id"], row["to_user_id"])
         balances[key] = balances.get(key, 0) - row["amount_cents"]
 
-    return {key: value for key, value in balances.items() if value > 0}
+    raw = {key: value for key, value in balances.items() if value > 0}
+
+    # Net opposing-direction pairs: without this, A owing B from one
+    # expense and B owing A from another would show up as two separate
+    # debts instead of a single net amount in one direction, which is
+    # what "who owes whom" should mean to a user looking at real money.
+    netted: dict[tuple[int, int], int] = {}
+    seen_pairs: set[frozenset[int]] = set()
+    for (x, y) in raw:
+        pair = frozenset((x, y))
+        if pair in seen_pairs:
+            continue
+        seen_pairs.add(pair)
+        net = raw.get((x, y), 0) - raw.get((y, x), 0)
+        if net > 0:
+            netted[(x, y)] = net
+        elif net < 0:
+            netted[(y, x)] = -net
+        # net == 0: the pair is fully settled against each other, drop it.
+
+    return netted
 
 
 def settle(
@@ -87,6 +129,10 @@ def settle(
     to_user_id: int,
     amount_cents: int,
 ) -> None:
+    if amount_cents <= 0:
+        raise ValueError("amount_cents must be positive")
+    _assert_all_members_of_group(conn, group_id, [from_user_id, to_user_id])
+
     try:
         conn.execute(
             "INSERT INTO settlements (group_id, from_user_id, to_user_id, amount_cents, created_at) "

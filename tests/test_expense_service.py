@@ -9,6 +9,11 @@ def test_add_expense_rejects_non_positive_amount(db):
     with pytest.raises(ValueError):
         add_expense(db, group_id, payer, 0, "Ruokaa", [payer])
 
+def test_add_expense_rejects_negative_amount(db):
+    group_id, payer = create_group(db, "Mökki", "liisa", "pw1")
+    with pytest.raises(ValueError):
+        add_expense(db, group_id, payer, -500, "Ruokaa", [payer])
+
 def test_add_expense_rejects_empty_participants(db):
     group_id, payer = create_group(db, "Mökki", "liisa", "pw1")
     with pytest.raises(ValueError):
@@ -65,3 +70,85 @@ def test_add_expense_uneven_split_remainder_goes_to_first_participant(db):
     balances = compute_balances(db, group_id)
     assert balances[(pekka, liisa)] == 335
     assert balances[(ville, liisa)] == 333
+
+
+def test_add_expense_rejects_duplicate_participant_ids(db):
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+    with pytest.raises(ValueError):
+        add_expense(db, group_id, liisa, 4000, "Ruokaa", [pekka, pekka])
+
+
+def test_add_expense_rejects_participant_from_another_group(db):
+    group_a, liisa = create_group(db, "Mökki A", "liisa", "pw1")
+    group_b, ville = create_group(db, "Mökki B", "ville", "pw2")
+    with pytest.raises(ValueError):
+        add_expense(db, group_a, liisa, 4000, "Ruokaa", [liisa, ville])
+
+
+def test_add_expense_rejects_nonexistent_participant_id(db):
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    with pytest.raises(ValueError):
+        add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, 999999])
+
+
+def test_settle_rejects_non_positive_amount(db):
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+    with pytest.raises(ValueError):
+        settle(db, group_id, pekka, liisa, 0)
+    with pytest.raises(ValueError):
+        settle(db, group_id, pekka, liisa, -100)
+
+
+def test_settle_rejects_user_from_another_group(db):
+    group_a, liisa = create_group(db, "Mökki A", "liisa", "pw1")
+    group_b, ville = create_group(db, "Mökki B", "ville", "pw2")
+    with pytest.raises(ValueError):
+        settle(db, group_a, liisa, ville, 1000)
+
+
+def test_settle_can_be_recorded_by_the_creditor_not_just_the_debtor(db):
+    """The spec allows any member to mark a balance settled, e.g. the
+    creditor confirming they were paid — settle() itself places no
+    restriction on which party calls it, only that both are group members."""
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+    add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, pekka])  # pekka owes liisa 2000
+    # liisa (the creditor) records the settlement, not pekka (the debtor).
+    settle(db, group_id, pekka, liisa, 2000)
+    balances = compute_balances(db, group_id)
+    assert balances.get((pekka, liisa), 0) == 0
+
+
+def test_compute_balances_nets_opposing_pairs(db):
+    """A owes B from one expense, B owes A from another: the two debts
+    should net to a single directional entry rather than showing both
+    (pekka, liisa) and (liisa, pekka) as separate debts."""
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+
+    # liisa pays 4000, split evenly two ways -> pekka owes liisa 2000.
+    add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, pekka])
+    # pekka pays 3000, split evenly two ways -> liisa owes pekka 1500.
+    add_expense(db, group_id, pekka, 3000, "Polttopuut", [liisa, pekka])
+
+    balances = compute_balances(db, group_id)
+    # Net: pekka owed liisa 2000, liisa owed pekka 1500 -> pekka owes liisa 500 net.
+    assert balances == {(pekka, liisa): 500}
+
+
+def test_compute_balances_drops_pair_that_nets_to_zero(db):
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+
+    add_expense(db, group_id, liisa, 4000, "Ruokaa", [liisa, pekka])  # pekka owes liisa 2000
+    add_expense(db, group_id, pekka, 4000, "Polttopuut", [liisa, pekka])  # liisa owes pekka 2000
+
+    balances = compute_balances(db, group_id)
+    assert balances == {}
