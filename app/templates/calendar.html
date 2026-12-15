@@ -2,19 +2,20 @@
 {% block title %}Varauskalenteri – Mökki{% endblock %}
 {% block content %}
   <h1>Varauskalenteri</h1>
+  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
 
   <div class="card">
     <h2>Varaukset</h2>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Viikko alkaa</th><th>Varaaja (käyttäjä-id)</th><th></th></tr>
+          <tr><th>Viikko alkaa</th><th>Varaaja</th><th></th></tr>
         </thead>
         <tbody>
           {% for booking in bookings %}
           <tr>
             <td>{{ booking.week_start_date }}</td>
-            <td>{{ booking.user_id }}</td>
+            <td>{{ booking.username }}</td>
             <td>
               {% if booking.user_id == current_user.id %}
               <form class="inline" method="post" action="/calendar/{{ booking.id }}/cancel">

@@ -2,13 +2,15 @@
 {% block title %}Liity mökkiryhmään – Mökki{% endblock %}
 {% block content %}
   <h1>Liity mökkiryhmään</h1>
+  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
   <form class="form-box" method="post" action="/join/{{ token }}">
     <label>Käyttäjätunnus
       <input type="text" name="username" required>
     </label>
     <label>Salasana
-      <input type="password" name="password" required>
+      <input type="password" name="password" minlength="8" required>
     </label>
+    <p class="muted" style="margin-top: 0.3rem;">Vähintään 8 merkkiä.</p>
     <button type="submit" style="margin-top: 1rem;">Liity</button>
   </form>
 {% endblock %}

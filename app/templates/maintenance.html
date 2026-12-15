@@ -20,6 +20,9 @@
               <form class="inline" method="post" action="/maintenance/{{ item.id }}/done">
                 <button type="submit" class="btn-sm">Merkitse tehdyksi</button>
               </form>
+              <form class="inline" method="post" action="/maintenance/{{ item.id }}/delete">
+                <button type="submit" class="btn-sm btn-danger">Poista</button>
+              </form>
             </td>
           </tr>
           {% else %}

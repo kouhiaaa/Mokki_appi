@@ -1,6 +1,7 @@
 {
   "name": "Mökki",
   "short_name": "Mökki",
+  "description": "Jaetun mökin varaukset, askareet, huolto ja kulut yhdessä paikassa.",
   "display": "standalone",
   "start_url": "/",
   "background_color": "#ffffff",
@@ -9,7 +10,20 @@
     {
       "src": "/static/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

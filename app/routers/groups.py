@@ -11,6 +11,7 @@ from app.services.group_service import (
     create_group,
     create_invite_token,
     create_reset_token,
+    deactivate_member,
     redeem_invite_token,
     redeem_reset_token,
 )
@@ -24,7 +25,9 @@ def create_group_form(request: Request):
 
 
 @router.post("/groups")
+@limiter.limit("10/minute")
 def create_new_group(
+    request: Request,
     name: str = Form(...),
     admin_username: str = Form(...),
     admin_password: str = Form(...),
@@ -32,8 +35,10 @@ def create_new_group(
 ):
     try:
         _group_id, admin_user_id = create_group(db, name, admin_username, admin_password)
-    except UsernameTakenError as exc:
-        return HTMLResponse(str(exc), status_code=400)
+    except (UsernameTakenError, ValueError) as exc:
+        return templates.TemplateResponse(
+            request, "create_group.html", {"error": str(exc)}, status_code=400
+        )
     return login_redirect_response(admin_user_id)
 
 
@@ -57,8 +62,10 @@ def join(
 ):
     try:
         new_user_id = redeem_invite_token(db, token, username, password)
-    except (InvalidTokenError, UsernameTakenError) as exc:
-        return HTMLResponse(str(exc), status_code=400)
+    except (InvalidTokenError, UsernameTakenError, ValueError) as exc:
+        return templates.TemplateResponse(
+            request, "join.html", {"token": token, "error": str(exc)}, status_code=400
+        )
     return login_redirect_response(new_user_id)
 
 
@@ -69,10 +76,11 @@ def invite(current_user: User = Depends(require_admin), db=Depends(get_db)):
 
 
 def _group_members(db, group_id: int) -> list[dict]:
-    # Same pattern as expenses.py's member-list load: id + username for
-    # everyone in the caller's group.
+    # Only active members: a removed member shouldn't appear in the admin
+    # panel as someone you can still invite-reset or (further) remove.
     rows = db.execute(
-        "SELECT id, username FROM users WHERE group_id = ? ORDER BY username",
+        "SELECT id, username FROM users WHERE group_id = ? AND is_active = 1 "
+        "ORDER BY username",
         (group_id,),
     ).fetchall()
     return [dict(row) for row in rows]
@@ -139,6 +147,38 @@ def admin_reset_link(
     )
 
 
+@router.post("/admin/members/{user_id}/remove")
+def admin_remove_member(
+    request: Request,
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db=Depends(get_db),
+):
+    try:
+        deactivate_member(db, current_user, user_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403) from exc
+    except ValueError as exc:
+        return templates.TemplateResponse(
+            request,
+            "admin.html",
+            {
+                "current_user": current_user,
+                "members": _group_members(db, current_user.group_id),
+                "error": str(exc),
+            },
+            status_code=400,
+        )
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "current_user": current_user,
+            "members": _group_members(db, current_user.group_id),
+        },
+    )
+
+
 @router.post("/groups/reset-link")
 def reset_link(
     target_user_id: int = Form(...),
@@ -164,6 +204,8 @@ def reset_form(request: Request, token: str):
 def reset(request: Request, token: str, new_password: str = Form(...), db=Depends(get_db)):
     try:
         redeem_reset_token(db, token, new_password)
-    except InvalidTokenError as exc:
-        return HTMLResponse(str(exc), status_code=400)
+    except (InvalidTokenError, ValueError) as exc:
+        return templates.TemplateResponse(
+            request, "reset.html", {"token": token, "error": str(exc)}, status_code=400
+        )
     return HTMLResponse("Password reset successfully. You may now log in.")

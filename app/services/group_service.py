@@ -6,6 +6,7 @@ from app.security import generate_token, hash_password, hash_token
 
 INVITE_TOKEN_TTL = timedelta(days=7)
 RESET_TOKEN_TTL = timedelta(hours=24)
+MIN_PASSWORD_LENGTH = 8
 
 DEFAULT_CHORE_NAMES = ["Haravointi", "Vesien tyhjennys talveksi", "Rännien puhdistus"]
 
@@ -24,9 +25,15 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _assert_password_long_enough(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters")
+
+
 def create_group(
     conn: sqlite3.Connection, name: str, admin_username: str, admin_password: str
 ) -> tuple[int, int]:
+    _assert_password_long_enough(admin_password)
     now = _now_iso()
     try:
         cur = conn.execute(
@@ -87,6 +94,7 @@ def create_invite_token(
 def redeem_invite_token(
     conn: sqlite3.Connection, token: str, username: str, password: str
 ) -> int:
+    _assert_password_long_enough(password)
     now = _now_iso()
     token_hash = hash_token(token)
     row = conn.execute(
@@ -137,6 +145,34 @@ def redeem_invite_token(
         raise
 
 
+def deactivate_member(
+    conn: sqlite3.Connection, requesting_admin: User, target_user_id: int
+) -> None:
+    """Soft-delete a member: flips users.is_active off instead of deleting
+    the row outright, so their past bookings/expenses/chore history (which
+    other rows reference by user id) stay intact and attributable. A
+    deactivated user can no longer log in (see authenticate /
+    load_user_from_cookie) and drops out of member pickers for new
+    expenses/settlements."""
+    target_row = conn.execute(
+        "SELECT group_id FROM users WHERE id = ?", (target_user_id,)
+    ).fetchone()
+    target_group_id = target_row["group_id"] if target_row is not None else None
+    # Same enumeration-avoidance reasoning as create_reset_token: "no such
+    # user" and "wrong group" collapse into one PermissionError.
+    if not requesting_admin.is_admin or requesting_admin.group_id != target_group_id:
+        raise PermissionError("Only an admin of the target user's group may remove them")
+    if target_user_id == requesting_admin.id:
+        raise ValueError("An admin cannot remove themselves")
+
+    try:
+        conn.execute("UPDATE users SET is_active = 0 WHERE id = ?", (target_user_id,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def create_reset_token(
     conn: sqlite3.Connection, requesting_admin: User, target_user_id: int
 ) -> str:
@@ -175,6 +211,7 @@ def create_reset_token(
 
 
 def redeem_reset_token(conn: sqlite3.Connection, token: str, new_password: str) -> None:
+    _assert_password_long_enough(new_password)
     now = _now_iso()
     token_hash = hash_token(token)
     row = conn.execute(

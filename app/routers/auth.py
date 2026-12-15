@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 
 from app.deps import get_db, templates
 from app.rate_limit import limiter
@@ -40,7 +40,12 @@ def login(
 ):
     user = authenticate(db, username, password)
     if user is None:
-        return HTMLResponse("Invalid username or password.", status_code=401)
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"error": "Väärä käyttäjätunnus tai salasana."},
+            status_code=401,
+        )
     return login_redirect_response(user.id)
 
 

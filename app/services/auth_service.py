@@ -18,7 +18,9 @@ _signer = TimestampSigner(SECRET_KEY)
 
 
 def authenticate(conn: sqlite3.Connection, username: str, password: str) -> User | None:
-    row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    row = conn.execute(
+        "SELECT * FROM users WHERE username = ? AND is_active = 1", (username,)
+    ).fetchone()
     if row is None:
         return None
     try:
@@ -51,7 +53,12 @@ def load_user_from_cookie(conn: sqlite3.Connection, cookie_value: str) -> User |
     user_id = load_user_from_cookie_id(cookie_value)
     if user_id is None:
         return None
-    row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    # Re-checked on every request (not just at login): a session cookie
+    # for a member an admin just removed must stop working immediately,
+    # not remain valid until it expires 30 days later.
+    row = conn.execute(
+        "SELECT * FROM users WHERE id = ? AND is_active = 1", (user_id,)
+    ).fetchone()
     if row is None:
         return None
     return User(

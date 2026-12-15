@@ -52,8 +52,10 @@ def cancel_booking(
 
 def list_bookings(conn: sqlite3.Connection, group_id: int) -> list[dict]:
     rows = conn.execute(
-        "SELECT id, group_id, user_id, week_start_date, created_at FROM bookings "
-        "WHERE group_id = ? ORDER BY week_start_date",
+        "SELECT bookings.id, bookings.group_id, bookings.user_id, "
+        "bookings.week_start_date, bookings.created_at, users.username AS username "
+        "FROM bookings JOIN users ON users.id = bookings.user_id "
+        "WHERE bookings.group_id = ? ORDER BY week_start_date",
         (group_id,),
     ).fetchall()
     return [dict(row) for row in rows]

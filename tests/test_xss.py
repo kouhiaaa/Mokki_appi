@@ -44,7 +44,7 @@ def test_create_group_does_not_reflect_payload_username_in_duplicate_error(clien
     # First registration of the payload username succeeds and claims it.
     resp = client.post(
         "/groups",
-        data={"name": "Mökki A", "admin_username": PAYLOAD, "admin_password": "pw12345"},
+        data={"name": "Mökki A", "admin_username": PAYLOAD, "admin_password": "pw123456"},
     )
     assert resp.status_code in (200, 303)
 
@@ -52,7 +52,7 @@ def test_create_group_does_not_reflect_payload_username_in_duplicate_error(clien
     # reflecting it unescaped.
     resp = client.post(
         "/groups",
-        data={"name": "Mökki B", "admin_username": PAYLOAD, "admin_password": "pw99999"},
+        data={"name": "Mökki B", "admin_username": PAYLOAD, "admin_password": "pw999999"},
     )
     assert resp.status_code == 400
     assert PAYLOAD not in resp.text
@@ -63,11 +63,11 @@ def test_join_does_not_reflect_payload_username_in_duplicate_error(db, client):
     # Claim the payload username in one group (group A), then mint an
     # invite token for a different group (group B) and try to join it
     # using that already-taken payload username.
-    create_group(db, "Mökki A", PAYLOAD, "pw12345")
-    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw99999")
+    create_group(db, "Mökki A", PAYLOAD, "pw123456")
+    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw999999")
     token = create_invite_token(db, group_b, admin_b)
 
-    resp = client.post(f"/join/{token}", data={"username": PAYLOAD, "password": "pw11111"})
+    resp = client.post(f"/join/{token}", data={"username": PAYLOAD, "password": "pw111113"})
     assert resp.status_code == 400
     assert PAYLOAD not in resp.text
     assert "<img src=x onerror=alert(1)>" not in resp.text

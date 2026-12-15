@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 
 DDL = """
 CREATE TABLE IF NOT EXISTS groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -6,7 +7,8 @@ CREATE TABLE IF NOT EXISTS groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, c
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id),
   username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
-  is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+  is_admin INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS auth_tokens (
@@ -35,7 +37,7 @@ CREATE TABLE IF NOT EXISTS chore_completions (
 
 CREATE TABLE IF NOT EXISTS maintenance_items (
   id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id),
-  name TEXT NOT NULL, interval_days INTEGER NOT NULL
+  name TEXT NOT NULL, interval_days INTEGER NOT NULL, created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS maintenance_completions (
@@ -75,9 +77,36 @@ def get_connection(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # WAL lets readers and a writer proceed concurrently instead of the
+    # default rollback journal's exclusive write lock, and busy_timeout
+    # makes a writer that does collide (two family members submitting at
+    # the same instant) retry for 5s instead of failing immediately with
+    # "database is locked". In-memory test databases (":memory:") don't
+    # support WAL and silently fall back to the default journal mode.
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
+
+
+def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
 
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(DDL)
+    # Migrations for columns added after a table already shipped:
+    # CREATE TABLE IF NOT EXISTS above only covers a brand-new database
+    # file, so an existing one needs these added explicitly.
+    _add_column_if_missing(
+        conn, "maintenance_items", "created_at", "created_at TEXT NOT NULL DEFAULT ''"
+    )
+    conn.execute(
+        "UPDATE maintenance_items SET created_at = ? WHERE created_at = ''",
+        (datetime.now(timezone.utc).isoformat(),),
+    )
+    _add_column_if_missing(
+        conn, "users", "is_active", "is_active INTEGER NOT NULL DEFAULT 1"
+    )
     conn.commit()

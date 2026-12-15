@@ -18,7 +18,8 @@ def _assert_all_members_of_group(
     unique_ids = set(user_ids)
     placeholders = ",".join("?" for _ in unique_ids)
     row = conn.execute(
-        f"SELECT COUNT(*) AS c FROM users WHERE group_id = ? AND id IN ({placeholders})",
+        f"SELECT COUNT(*) AS c FROM users WHERE group_id = ? AND is_active = 1 "
+        f"AND id IN ({placeholders})",
         (group_id, *unique_ids),
     ).fetchone()
     if row["c"] != len(unique_ids):
@@ -64,6 +65,28 @@ def add_expense(
         )
         conn.commit()
         return expense_id
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def delete_expense(conn: sqlite3.Connection, group_id: int, expense_id: int) -> None:
+    """Delete an expense (and its participant shares) entirely. Any group
+    member may delete any expense in their own group — matching this app's
+    existing trust model, where either party to a debt can already record
+    a settlement on the other's behalf (see settle_up in routers/expenses.py).
+    This exists so a mistyped amount or wrong participant list can be fixed
+    by just re-entering it, rather than living in the ledger forever."""
+    row = conn.execute(
+        "SELECT id FROM expenses WHERE id = ? AND group_id = ?", (expense_id, group_id)
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"expense {expense_id} not found in group {group_id}")
+
+    try:
+        conn.execute("DELETE FROM expense_participants WHERE expense_id = ?", (expense_id,))
+        conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+        conn.commit()
     except Exception:
         conn.rollback()
         raise

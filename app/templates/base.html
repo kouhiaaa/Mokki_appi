@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mökki{% endblock %}</title>
   <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/favicon.ico">
   <meta name="theme-color" content="#1e5a82">
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
   <style>
@@ -190,6 +191,17 @@
     }
     .link-box.reset { background: rgba(30, 90, 130, 0.07); border-color: var(--color-primary); }
     .link-box p { margin: 0.4rem 0 0; word-break: break-all; }
+
+    .error-banner {
+      background: rgba(179, 38, 30, 0.08);
+      border: 1px solid var(--color-danger);
+      color: var(--color-danger);
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
 
     p.hint { font-size: 0.88rem; color: var(--color-muted); margin-top: 1rem; }
   </style>

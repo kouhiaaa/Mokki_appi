@@ -7,6 +7,7 @@ from app.deps import get_current_user, get_db, templates
 from app.models import User
 from app.services.maintenance_service import (
     add_maintenance_item,
+    delete_maintenance_item,
     list_maintenance_with_next_due,
     mark_done,
 )
@@ -50,6 +51,20 @@ def mark_item_done(
 ):
     try:
         mark_done(db, current_user.group_id, item_id, current_user.id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404) from exc
+    return RedirectResponse(url="/maintenance", status_code=303)
+
+
+@router.post("/maintenance/{item_id}/delete")
+def delete_item(
+    item_id: int,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    # Same open-to-any-member permission as adding/marking an item done.
+    try:
+        delete_maintenance_item(db, current_user.group_id, item_id)
     except LookupError as exc:
         raise HTTPException(status_code=404) from exc
     return RedirectResponse(url="/maintenance", status_code=303)

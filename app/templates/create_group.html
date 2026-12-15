@@ -2,6 +2,7 @@
 {% block title %}Perusta mökkiryhmä – Mökki{% endblock %}
 {% block content %}
   <h1>Perusta uusi mökkiryhmä</h1>
+  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
   <form class="form-box" method="post" action="/groups">
     <label>Mökin nimi
       <input type="text" name="name" required>
@@ -10,8 +11,9 @@
       <input type="text" name="admin_username" required>
     </label>
     <label>Oma salasana
-      <input type="password" name="admin_password" required>
+      <input type="password" name="admin_password" minlength="8" required>
     </label>
+    <p class="muted" style="margin-top: 0.3rem;">Vähintään 8 merkkiä.</p>
     <button type="submit" style="margin-top: 1rem;">Perusta mökkiryhmä</button>
   </form>
 {% endblock %}

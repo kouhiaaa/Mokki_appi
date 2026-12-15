@@ -49,21 +49,21 @@ def test_login_page_links_to_create_group_form(client):
 
 
 def test_create_group_rejects_duplicate_username(db, client):
-    create_group(db, "Mökki A", "liisa", "pw12345")
+    create_group(db, "Mökki A", "liisa", "pw123456")
     resp = client.post(
         "/groups",
-        data={"name": "Mökki B", "admin_username": "liisa", "admin_password": "pw99999"},
+        data={"name": "Mökki B", "admin_username": "liisa", "admin_password": "pw999999"},
     )
     assert resp.status_code == 400
 
 
 def test_join_rejects_username_already_taken(db, client):
-    create_group(db, "Mökki A", "liisa", "pw12345")
-    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw99999")
+    create_group(db, "Mökki A", "liisa", "pw123456")
+    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw999999")
     token = create_invite_token(db, group_b, admin_b)
 
     # "liisa" already exists (in a different group) — usernames are
     # globally unique, so joining with that username must be rejected
     # cleanly, not with an uncaught IntegrityError.
-    resp = client.post(f"/join/{token}", data={"username": "liisa", "password": "pw11111"})
+    resp = client.post(f"/join/{token}", data={"username": "liisa", "password": "pw111113"})
     assert resp.status_code == 400

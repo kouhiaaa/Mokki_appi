@@ -54,3 +54,25 @@ Before the first production deploy:
   proxy's own IP, and slowapi's rate limiter (keyed on `get_remote_address`)
   then treats every client as the same caller — turning the 10/minute login
   limit into a single limit shared by all users instead of a per-user one.
+- **Back up the SQLite file regularly.** It's the only copy of every
+  booking, chore, maintenance record, and expense — a persistent volume
+  protects against a redeploy wiping it, but not against disk corruption
+  or an accidental bad write. A simple cron-style copy is enough for this
+  app's scale:
+  ```bash
+  sqlite3 /data/mokki.db ".backup /data/backups/mokki-$(date +%F).db"
+  ```
+  (`.backup` takes a consistent snapshot even while the app is writing to
+  the database, unlike a plain file copy.) Keep a handful of recent
+  backups and copy them off the same volume periodically — a backup that
+  lives next to the file it backs up doesn't survive that volume being
+  lost.
+
+## Notes on SQLite under concurrent use
+
+The app enables WAL mode and a 5-second busy timeout (`app/db.py`), so two
+family members submitting at the same moment retry briefly instead of
+failing outright with "database is locked". WAL mode leaves behind
+`mokki.db-wal` and `mokki.db-shm` files alongside `mokki.db` — back up all
+three together (or run `PRAGMA wal_checkpoint(TRUNCATE);` before a backup
+that only copies the main file).

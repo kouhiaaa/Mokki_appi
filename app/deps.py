@@ -7,12 +7,14 @@ from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection
 from app.models import User
+from app.money import format_cents_as_euros
 from app.services.auth_service import load_user_from_cookie
 
 # Shared Jinja2 environment used by every router to render HTML. Defined
 # here (rather than in app/main.py) so routers can import it without a
 # circular import, since app/main.py imports the routers themselves.
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["euros"] = format_cents_as_euros
 
 
 def db_path() -> str:

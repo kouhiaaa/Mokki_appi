@@ -15,3 +15,8 @@ def test_service_worker_is_served(client):
 def test_login_page_links_manifest(client):
     resp = client.get("/login")
     assert 'rel="manifest"' in resp.text
+
+
+def test_favicon_is_served(client):
+    resp = client.get("/static/favicon.ico")
+    assert resp.status_code == 200

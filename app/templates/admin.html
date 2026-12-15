@@ -3,6 +3,8 @@
 {% block content %}
   <h1>Ylläpito</h1>
 
+  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
+
   {% if generated_invite_url %}
   <div class="link-box">
     <strong>Uusi kutsulinkki:</strong>
@@ -38,6 +40,11 @@
                 <input type="hidden" name="target_user_id" value="{{ member.id }}">
                 <button type="submit" class="btn-sm">Luo palautuslinkki</button>
               </form>
+              {% if member.id != current_user.id %}
+              <form class="inline" method="post" action="/admin/members/{{ member.id }}/remove">
+                <button type="submit" class="btn-sm btn-danger">Poista jäsen</button>
+              </form>
+              {% endif %}
             </td>
           </tr>
           {% else %}
@@ -46,5 +53,9 @@
         </tbody>
       </table>
     </div>
+    <p class="muted" style="margin-top: 0.75rem;">
+      Selvitä avoimet saldot (Kulut-sivu) jäsenen kanssa ennen poistoa — poistetun
+      jäsenen kanssa ei voi enää kirjata uusia maksuja.
+    </p>
   </div>
 {% endblock %}

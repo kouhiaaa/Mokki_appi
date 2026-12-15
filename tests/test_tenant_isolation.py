@@ -24,6 +24,11 @@ def test_admin_reset_link_route_requires_admin(client, member_session):
     assert resp.status_code == 403
 
 
+def test_admin_remove_member_route_requires_admin(client, member_session):
+    resp = client.post("/admin/members/1/remove")
+    assert resp.status_code == 403
+
+
 def test_login_rate_limited_after_repeated_failures(client):
     for _ in range(10):
         client.post("/login", data={"username": "liisa", "password": "wrong"})
