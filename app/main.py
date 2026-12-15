@@ -6,13 +6,14 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.db import get_connection, init_db
+from app.deps import db_path
 from app.rate_limit import limiter
 from app.routers import auth, calendar, chores, expenses, groups, maintenance
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db(get_connection("mokki.db"))
+    init_db(get_connection(db_path()))
     yield
 
 

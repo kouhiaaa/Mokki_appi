@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from collections.abc import Iterator
 
@@ -14,8 +15,16 @@ from app.services.auth_service import load_user_from_cookie
 templates = Jinja2Templates(directory="app/templates")
 
 
+def db_path() -> str:
+    """Path to the SQLite database file. Overridable via MOKKI_DB_PATH so
+    a deployer can point it at a persistent volume (see README) without
+    having to change the process's working directory — which would also
+    break the app's other relative paths (app/static, app/templates)."""
+    return os.environ.get("MOKKI_DB_PATH", "mokki.db")
+
+
 def get_db() -> Iterator[sqlite3.Connection]:
-    conn = get_connection("mokki.db")
+    conn = get_connection(db_path())
     try:
         yield conn
     finally:

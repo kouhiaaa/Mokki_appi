@@ -1,8 +1,17 @@
-fastapi
-uvicorn
-jinja2
-bcrypt
-itsdangerous
-pytest
-httpx2
-slowapi
+fastapi==0.168.1
+uvicorn==0.50.0
+jinja2==3.1.6
+bcrypt==5.1.0
+itsdangerous==2.2.0
+# python-multipart is required for FastAPI/Starlette to parse any
+# Form(...) route (login, group creation, join/reset, bookings,
+# expenses, ...). Without it, registering those routes fails at
+# startup — not at request time — so a fresh `pip install -r
+# requirements.txt` followed by `uvicorn app.main:app` fails outright.
+python-multipart==0.0.32
+pytest==9.0.3
+# httpx2 (not httpx) is intentional, not a typo: Starlette's TestClient
+# imports httpx2 preferentially when it's installed, and the test
+# suite's `client` fixture (tests/conftest.py) relies on TestClient.
+httpx2==2.18.1
+slowapi==0.1.10
