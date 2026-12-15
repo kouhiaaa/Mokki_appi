@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from app.deps import get_db, require_admin
+from app.deps import get_db, require_admin, templates
 from app.models import User
 from app.rate_limit import limiter
 from app.routers.auth import login_redirect_response
@@ -29,13 +29,12 @@ def create_new_group(
 
 
 @router.get("/join/{token}")
-def join_form(token: str):
-    return HTMLResponse(
-        f'<form method="post" action="/join/{token}">'
-        '<input name="username" required>'
-        '<input name="password" type="password" required>'
-        '<button type="submit">Join</button></form>'
-    )
+def join_form(request: Request, token: str):
+    # Rendered through Jinja2 (autoescaped), not an f-string: `token` is
+    # attacker-controlled (it comes straight from the URL path, and the
+    # spec's invite-delivery workflow is pasting this link into WhatsApp),
+    # so it must never be interpolated into HTML unescaped.
+    return templates.TemplateResponse(request, "join.html", {"token": token})
 
 
 @router.post("/join/{token}")
@@ -74,12 +73,10 @@ def reset_link(
 
 
 @router.get("/reset/{token}")
-def reset_form(token: str):
-    return HTMLResponse(
-        f'<form method="post" action="/reset/{token}">'
-        '<input name="new_password" type="password" required>'
-        '<button type="submit">Reset password</button></form>'
-    )
+def reset_form(request: Request, token: str):
+    # Rendered through Jinja2 (autoescaped) for the same reason as
+    # join_form above: `token` is attacker-controlled.
+    return templates.TemplateResponse(request, "reset.html", {"token": token})
 
 
 @router.post("/reset/{token}")

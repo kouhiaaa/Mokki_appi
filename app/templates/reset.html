@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Vaihda salasana – Mökki{% endblock %}
+{% block content %}
+  <h1>Vaihda salasana</h1>
+  <form class="form-box" method="post" action="/reset/{{ token }}">
+    <label>Uusi salasana
+      <input type="password" name="new_password" required>
+    </label>
+    <button type="submit" style="margin-top: 1rem;">Vaihda salasana</button>
+  </form>
+{% endblock %}
