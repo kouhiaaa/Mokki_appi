@@ -25,6 +25,8 @@ def book_week(
         return cur.lastrowid
     except sqlite3.IntegrityError as exc:
         conn.rollback()
+        if "UNIQUE constraint failed" not in str(exc):
+            raise
         raise WeekAlreadyBookedError(
             f"week {week_start_date.isoformat()} is already booked"
         ) from exc

@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import date
 
 import pytest
@@ -26,6 +27,12 @@ def test_double_booking_same_week_raises(db):
     book_week(db, group_id, user_id, date(2027, 6, 7))
     with pytest.raises(WeekAlreadyBookedError):
         book_week(db, group_id, user_id, date(2027, 6, 7))
+
+def test_unknown_group_raises_integrity_error_not_week_conflict(db):
+    _, user_id = create_group(db, "Mökki", "liisa", "pw12345")
+    with pytest.raises(sqlite3.IntegrityError) as exc_info:
+        book_week(db, 999, user_id, date(2027, 6, 7))
+    assert not isinstance(exc_info.value, WeekAlreadyBookedError)
 
 def test_week_start_must_be_a_monday(db):
     group_id, user_id = create_group(db, "Mökki", "liisa", "pw12345")
