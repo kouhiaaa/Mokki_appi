@@ -152,3 +152,39 @@ def test_compute_balances_drops_pair_that_nets_to_zero(db):
 
     balances = compute_balances(db, group_id)
     assert balances == {}
+
+
+def test_compute_balances_reflects_reversed_direction_after_overpayment(db):
+    """An overpaying (or wrong-direction) settlement must flip the ledger's
+    direction, not just erase the original debt. pekka owes liisa 300;
+    pekka then records a 500 settlement to liisa (overpaying by 200) —
+    liisa should now owe pekka 200, not show an empty/zero balance."""
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+
+    add_expense(db, group_id, liisa, 600, "Ruokaa", [liisa, pekka])  # pekka owes liisa 300
+    settle(db, group_id, pekka, liisa, 500)  # pekka overpays by 200
+
+    balances = compute_balances(db, group_id)
+    assert balances == {(liisa, pekka): 200}
+
+
+def test_compute_balances_reflects_reversed_direction_after_wrong_direction_settlement(db):
+    """Same reversal, but via a settlement recorded in the direction that
+    nets negative rather than an overpayment amount: pekka owes liisa 300,
+    then a 500 settlement is recorded from liisa to pekka (e.g. a member
+    picking the wrong "velallinen"/"saaja" pairing) -- the net effect
+    (300 - 500 in liisa's favor, i.e. pekka's debt plus liisa now having
+    paid pekka 500) must leave liisa owed 200 by pekka... concretely:
+    pekka's 300 debt is unaffected by a payment liisa made TO pekka, so
+    the two combine to pekka owing liisa 300 + 500 = 800."""
+    group_id, liisa = create_group(db, "Mökki", "liisa", "pw1")
+    token = create_invite_token(db, group_id, liisa)
+    pekka = redeem_invite_token(db, token, "pekka", "pw2")
+
+    add_expense(db, group_id, liisa, 600, "Ruokaa", [liisa, pekka])  # pekka owes liisa 300
+    settle(db, group_id, liisa, pekka, 500)  # liisa (not pekka) records paying pekka 500
+
+    balances = compute_balances(db, group_id)
+    assert balances == {(pekka, liisa): 800}

@@ -99,20 +99,24 @@ def compute_balances(
         key = (row["from_user_id"], row["to_user_id"])
         balances[key] = balances.get(key, 0) - row["amount_cents"]
 
-    raw = {key: value for key, value in balances.items() if value > 0}
-
-    # Net opposing-direction pairs: without this, A owing B from one
-    # expense and B owing A from another would show up as two separate
-    # debts instead of a single net amount in one direction, which is
-    # what "who owes whom" should mean to a user looking at real money.
+    # Net opposing-direction pairs on the raw signed balances — BEFORE any
+    # positive-only filtering. A settlement can be recorded in either
+    # direction and can overpay (e.g. A owes B 300, then a 500 settlement
+    # from A to B is recorded): that makes balances[(A, B)] negative,
+    # meaning B now actually owes A 200. If we filtered out non-positive
+    # entries first (as an earlier version of this function did), that
+    # negative entry would simply disappear before netting ever saw it,
+    # silently losing the reversed debt instead of surfacing it. Netting
+    # on the unfiltered dict and only dropping non-positive results at
+    # the very end keeps that information.
     netted: dict[tuple[int, int], int] = {}
     seen_pairs: set[frozenset[int]] = set()
-    for (x, y) in raw:
+    for (x, y) in balances:
         pair = frozenset((x, y))
         if pair in seen_pairs:
             continue
         seen_pairs.add(pair)
-        net = raw.get((x, y), 0) - raw.get((y, x), 0)
+        net = balances.get((x, y), 0) - balances.get((y, x), 0)
         if net > 0:
             netted[(x, y)] = net
         elif net < 0:
