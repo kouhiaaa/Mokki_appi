@@ -51,7 +51,15 @@ def create_group(
         # UNIQUE constraint (usernames are unique across all groups, not
         # just within one) — surface it as a clean, catchable error
         # instead of letting it propagate as an uncaught 500.
-        raise UsernameTakenError(f"Username '{admin_username}' is already taken") from exc
+        #
+        # Deliberately does NOT interpolate admin_username into the
+        # message: it's attacker-controlled (POST /groups is public) and
+        # the router renders this message as HTMLResponse(str(exc), ...)
+        # without escaping, so echoing it back would reopen the same
+        # reflected-XSS class of bug fixed in join_form/reset_form. It
+        # also doesn't need to be echoed — the caller already knows which
+        # username they submitted.
+        raise UsernameTakenError("That username is already taken") from exc
     except Exception:
         conn.rollback()
         raise
@@ -120,7 +128,10 @@ def redeem_invite_token(
         return new_user_id
     except sqlite3.IntegrityError as exc:
         conn.rollback()
-        raise UsernameTakenError(f"Username '{username}' is already taken") from exc
+        # Same reasoning as create_group above: username is
+        # attacker-controlled and the router reflects str(exc) as raw
+        # HTML, so the message must not interpolate it.
+        raise UsernameTakenError("That username is already taken") from exc
     except Exception:
         conn.rollback()
         raise
