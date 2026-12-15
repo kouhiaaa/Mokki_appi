@@ -57,6 +57,59 @@ def test_maintenance_page_flags_overdue_item(db, client):
     assert "overdue" in resp.text
 
 
+def test_maintenance_create_route_adds_item_visible_on_list(db, client):
+    group_id, admin_id = create_group(db, "Mökki", "liisa", "pw12345")
+    _login(client, "liisa", "pw12345")
+
+    resp = client.post(
+        "/maintenance",
+        data={"name": "Takan nuohous", "interval_days": 365},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/maintenance"
+
+    resp = client.get("/maintenance")
+    _assert_rendered_html(resp)
+    assert "Takan nuohous" in resp.text
+
+
+def test_admin_panel_shows_members_and_generated_invite_url(db, client):
+    group_id, admin_id = create_group(db, "Mökki", "liisa", "pw12345")
+    token = create_invite_token(db, group_id, admin_id)
+    redeem_invite_token(db, token, "pekka", "pw54321")
+    _login(client, "liisa", "pw12345")
+
+    resp = client.get("/admin")
+    _assert_rendered_html(resp)
+    assert "liisa" in resp.text
+    assert "pekka" in resp.text
+
+    resp = client.post("/admin/invite")
+    _assert_rendered_html(resp)
+    assert "/join/" in resp.text
+
+
+def test_admin_panel_generates_reset_link_for_group_member(db, client):
+    group_id, admin_id = create_group(db, "Mökki", "liisa", "pw12345")
+    token = create_invite_token(db, group_id, admin_id)
+    pekka = redeem_invite_token(db, token, "pekka", "pw54321")
+    _login(client, "liisa", "pw12345")
+
+    resp = client.post("/admin/reset-link", data={"target_user_id": pekka})
+    _assert_rendered_html(resp)
+    assert "/reset/" in resp.text
+
+
+def test_admin_panel_reset_link_rejects_other_groups_user(db, client):
+    group_a, admin_a = create_group(db, "Mökki A", "liisa", "pw12345")
+    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw99999")
+    _login(client, "liisa", "pw12345")
+
+    resp = client.post("/admin/reset-link", data={"target_user_id": admin_b})
+    assert resp.status_code == 403
+
+
 def test_expenses_page_renders_computed_balance(db, client):
     group_id, liisa = create_group(db, "Mökki", "liisa", "pw12345")
     token = create_invite_token(db, group_id, liisa)
