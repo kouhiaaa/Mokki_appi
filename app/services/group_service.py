@@ -1,9 +1,11 @@
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from app.models import User
 from app.security import generate_token, hash_password, hash_token
 
 INVITE_TOKEN_TTL = timedelta(days=7)
+RESET_TOKEN_TTL = timedelta(hours=24)
 
 
 class InvalidTokenError(Exception):
@@ -94,6 +96,74 @@ def redeem_invite_token(
         new_user_id = cur.lastrowid
         conn.commit()
         return new_user_id
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def create_reset_token(
+    conn: sqlite3.Connection, requesting_admin: User, target_user_id: int
+) -> str:
+    target_row = conn.execute(
+        "SELECT group_id FROM users WHERE id = ?", (target_user_id,)
+    ).fetchone()
+    target_group_id = target_row["group_id"] if target_row is not None else None
+    if not requesting_admin.is_admin or requesting_admin.group_id != target_group_id:
+        raise PermissionError("Only an admin of the target user's group may reset their password")
+
+    raw_token = generate_token()
+    expires_at = (datetime.now(timezone.utc) + RESET_TOKEN_TTL).isoformat()
+    try:
+        conn.execute(
+            "INSERT INTO auth_tokens "
+            "(group_id, purpose, token_hash, target_user_id, created_by_user_id, expires_at, used_at) "
+            "VALUES (?, 'reset', ?, ?, ?, ?, NULL)",
+            (
+                target_group_id,
+                hash_token(raw_token),
+                target_user_id,
+                requesting_admin.id,
+                expires_at,
+            ),
+        )
+        conn.commit()
+        return raw_token
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def redeem_reset_token(conn: sqlite3.Connection, token: str, new_password: str) -> None:
+    now = _now_iso()
+    token_hash = hash_token(token)
+    row = conn.execute(
+        "SELECT * FROM auth_tokens WHERE token_hash = ? AND purpose = 'reset'",
+        (token_hash,),
+    ).fetchone()
+    if row is None:
+        raise InvalidTokenError("Reset token not found")
+    if row["used_at"] is not None:
+        raise InvalidTokenError("Reset token has already been used")
+    if row["expires_at"] <= now:
+        raise InvalidTokenError("Reset token has expired")
+
+    try:
+        # Same guarded-UPDATE-before-side-effect pattern as
+        # redeem_invite_token: the conditional UPDATE claims the token
+        # atomically, so a losing racer sees rowcount == 0 and is rejected
+        # before it ever touches the target user's password_hash.
+        cur = conn.execute(
+            "UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL",
+            (now, row["id"]),
+        )
+        if cur.rowcount == 0:
+            raise InvalidTokenError("Reset token has already been used")
+
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(new_password), row["target_user_id"]),
+        )
+        conn.commit()
     except Exception:
         conn.rollback()
         raise

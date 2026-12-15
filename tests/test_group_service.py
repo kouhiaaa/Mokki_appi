@@ -4,11 +4,14 @@ import pytest
 
 from app.db import get_connection
 from app.security import hash_token
+from app.services.auth_service import authenticate
 from app.services.group_service import (
     InvalidTokenError,
     create_group,
     create_invite_token,
+    create_reset_token,
     redeem_invite_token,
+    redeem_reset_token,
 )
 
 
@@ -90,3 +93,30 @@ def test_concurrent_redemption_only_succeeds_once(db, tmp_path):
         "SELECT COUNT(*) AS c FROM users WHERE username IN ('pekka', 'maija')"
     ).fetchone()["c"]
     assert user_count == 1
+
+
+def test_admin_can_create_reset_token_for_group_member(db):
+    group_id, admin_id = create_group(db, "Mäkelän mökki", "liisa", "pw12345")
+    token = create_invite_token(db, group_id, admin_id)
+    member_id = redeem_invite_token(db, token, "pekka", "pw67890")
+    admin = authenticate(db, "liisa", "pw12345")
+    reset_token = create_reset_token(db, admin, member_id)
+    redeem_reset_token(db, reset_token, "newpassword1")
+    assert authenticate(db, "pekka", "newpassword1") is not None
+
+
+def test_non_admin_cannot_create_reset_token(db):
+    group_id, admin_id = create_group(db, "Mäkelän mökki", "liisa", "pw12345")
+    token = create_invite_token(db, group_id, admin_id)
+    member_id = redeem_invite_token(db, token, "pekka", "pw67890")
+    member = authenticate(db, "pekka", "pw67890")
+    with pytest.raises(PermissionError):
+        create_reset_token(db, member, member_id)
+
+
+def test_admin_cannot_create_reset_token_for_other_groups_user(db):
+    group_a, admin_a = create_group(db, "Mökki A", "liisa", "pw12345")
+    group_b, admin_b = create_group(db, "Mökki B", "ville", "pw99999")
+    admin = authenticate(db, "liisa", "pw12345")
+    with pytest.raises(PermissionError):
+        create_reset_token(db, admin, admin_b)
