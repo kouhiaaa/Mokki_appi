@@ -63,7 +63,16 @@ CREATE TABLE IF NOT EXISTS settlements (
 
 
 def get_connection(path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    # check_same_thread=False: FastAPI runs sync route handlers (and their
+    # sync dependencies) in a worker thread pool. A single request's
+    # dependency and endpoint share one thread, so production's per-request
+    # get_db() is unaffected either way; but tests share one long-lived
+    # connection (the `db` fixture) across many requests via a dependency
+    # override, and the pool hands those requests to different threads.
+    # SQLite's own serialization of writers (relied on elsewhere, e.g. the
+    # guarded-UPDATE token redemption) still applies per connection
+    # regardless of this flag.
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
