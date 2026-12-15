@@ -26,6 +26,15 @@ def test_protected_get_routes_redirect_unauthenticated_browsers_to_login(client)
         assert resp.headers["location"] == "/login", path
 
 
+def test_unauthenticated_post_to_protected_route_still_returns_401(client):
+    # The login-redirect handler is scoped to GET requests only; POST
+    # routes behind get_current_user keep returning a bare 401 so
+    # non-browser/API-style callers (and HTMX fragment posts) get a
+    # status they can branch on rather than a redirect to an HTML page.
+    resp = client.post("/calendar", data={"week_start_date": "2027-06-07"})
+    assert resp.status_code == 401
+
+
 def test_create_group_rejects_duplicate_username(db, client):
     create_group(db, "Mökki A", "liisa", "pw12345")
     resp = client.post(
