@@ -63,6 +63,77 @@ def invite(current_user: User = Depends(require_admin), db=Depends(get_db)):
     return JSONResponse({"token": token, "invite_url": f"/join/{token}"})
 
 
+def _group_members(db, group_id: int) -> list[dict]:
+    # Same pattern as expenses.py's member-list load: id + username for
+    # everyone in the caller's group.
+    rows = db.execute(
+        "SELECT id, username FROM users WHERE group_id = ? ORDER BY username",
+        (group_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/admin")
+def admin_panel(
+    request: Request,
+    current_user: User = Depends(require_admin),
+    db=Depends(get_db),
+):
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "current_user": current_user,
+            "members": _group_members(db, current_user.group_id),
+        },
+    )
+
+
+@router.post("/admin/invite")
+def admin_invite(
+    request: Request,
+    current_user: User = Depends(require_admin),
+    db=Depends(get_db),
+):
+    # Deliberately does not touch/reuse the JSON /groups/invite endpoint
+    # above: this re-renders admin.html (rather than redirecting), since
+    # a redirect would lose the one-time-displayed token.
+    token = create_invite_token(db, current_user.group_id, current_user.id)
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "current_user": current_user,
+            "members": _group_members(db, current_user.group_id),
+            "generated_invite_url": f"/join/{token}",
+        },
+    )
+
+
+@router.post("/admin/reset-link")
+def admin_reset_link(
+    request: Request,
+    target_user_id: int = Form(...),
+    current_user: User = Depends(require_admin),
+    db=Depends(get_db),
+):
+    # Deliberately does not touch/reuse the JSON /groups/reset-link
+    # endpoint above; same reasoning as admin_invite.
+    try:
+        token = create_reset_token(db, current_user, target_user_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403) from exc
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "current_user": current_user,
+            "members": _group_members(db, current_user.group_id),
+            "generated_reset_url": f"/reset/{token}",
+        },
+    )
+
+
 @router.post("/groups/reset-link")
 def reset_link(
     target_user_id: int = Form(...),

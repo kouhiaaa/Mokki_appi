@@ -28,6 +28,9 @@
     <a href="/chores">Askareet</a>
     <a href="/maintenance">Huolto</a>
     <a href="/expenses">Kulut</a>
+    {% if current_user.is_admin %}
+    <a href="/admin">Ylläpito</a>
+    {% endif %}
     <form class="inline" method="post" action="/logout" style="margin-left: auto;">
       <button type="submit">Kirjaudu ulos</button>
     </form>

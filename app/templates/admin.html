@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Ylläpito – Mökki{% endblock %}
+{% block content %}
+  <h1>Ylläpito</h1>
+
+  {% if generated_invite_url %}
+  <div class="form-box" style="background: #eef7ee; border-color: #4a4;">
+    <strong>Uusi kutsulinkki:</strong>
+    <p><a href="{{ generated_invite_url }}">{{ generated_invite_url }}</a></p>
+    <p>Jaa tämä linkki esim. WhatsAppissa uudelle jäsenelle.</p>
+  </div>
+  {% endif %}
+
+  {% if generated_reset_url %}
+  <div class="form-box" style="background: #eef2f7; border-color: #47a;">
+    <strong>Uusi salasanan palautuslinkki:</strong>
+    <p><a href="{{ generated_reset_url }}">{{ generated_reset_url }}</a></p>
+    <p>Jaa tämä linkki jäsenelle, jotta hän voi asettaa uuden salasanan.</p>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/admin/invite">
+    <button type="submit">Kutsu jäsen</button>
+  </form>
+
+  <h2>Jäsenet</h2>
+  <table>
+    <thead>
+      <tr><th>Käyttäjä</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for member in members %}
+      <tr>
+        <td>{{ member.username }}</td>
+        <td>
+          <form class="inline" method="post" action="/admin/reset-link">
+            <input type="hidden" name="target_user_id" value="{{ member.id }}">
+            <button type="submit">Luo palautuslinkki</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="2">Ei jäseniä.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
